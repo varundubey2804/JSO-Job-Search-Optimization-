@@ -20,6 +20,10 @@ class LangGraphAgentTests(unittest.TestCase):
         self.assertIn("FastAPI", result["boolean_query"])
         self.assertTrue(result["xray_query"].startswith("site:linkedin.com/in"))
         self.assertEqual(len(result["search_links"]), 2)
+        self.assertEqual(result["agent_status"], "completed")
+        self.assertIn("query_quality", [call["tool"] for call in result["tool_calls"]])
+        self.assertIn("platform_availability", [call["tool"] for call in result["tool_calls"]])
+        self.assertGreaterEqual(result["quality_score"], 70)
 
     def test_query_graph_deduplicates_skills(self):
         result = job_agent.query_graph.invoke({

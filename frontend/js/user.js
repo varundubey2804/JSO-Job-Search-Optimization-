@@ -37,6 +37,10 @@ document.addEventListener('DOMContentLoaded', () => {
             // Populate output
             document.getElementById('boolean-output').textContent = response.boolean_query;
             document.getElementById('xray-output').textContent = response.xray_query;
+            document.getElementById('agent-status-output').textContent =
+                `Completed - quality ${response.quality_score}/100`;
+            document.getElementById('agent-plan-output').textContent =
+                response.plan.map((step, index) => `${index + 1}. ${step}`).join('\n');
             
             const linksList = document.getElementById('links-output');
             linksList.innerHTML = '';

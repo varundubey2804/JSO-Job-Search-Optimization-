@@ -148,6 +148,14 @@ async def delete_personal_data(user: dict = Depends(verify_token)):
     }
 
 
+@router.get("/agent/tasks/{task_id}")
+async def get_agent_task(task_id: str, user: dict = Depends(verify_token)):
+    task = job_agent.task_store.get(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Agent task not found")
+    return task
+
+
 @router.get("/analytics", response_model=AnalyticsResponse)
 async def get_analytics(user: dict = Depends(require_role(["Admin", "Licensing Manager"]))):
     logger.info(f"User {user['user_id']} requesting analytics")

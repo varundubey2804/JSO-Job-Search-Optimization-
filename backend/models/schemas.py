@@ -14,6 +14,13 @@ class GenerateQueryResponse(BaseModel):
     boolean_query: str
     xray_query: str
     search_links: List[str]
+    task_id: str
+    agent_status: str
+    goal: str
+    plan: List[str]
+    tool_calls: List[dict]
+    quality_score: int
+    trace: List[str]
 
 class ExtractedSkillsResponse(BaseModel):
     skills: List[str]

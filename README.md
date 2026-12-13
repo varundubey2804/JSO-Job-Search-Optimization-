@@ -10,6 +10,11 @@ no separate gateway or proxy. LLM generation uses Groq's chat completions API.
 A LangGraph state machine provides skill normalization, query generation, validation,
 bounded feedback/retries, platform adaptation, and resume skill extraction.
 
+The query workflow is an autonomous LangGraph controller: it creates a goal-based
+plan, executes explicit tools, validates and scores the result, probes target
+platform availability, revises low-quality output within bounded retries, adapts
+platform syntax, and records a completed task with an execution trace.
+
 ```text
 Browser -> FastAPI static files -> /api endpoints -> local query pipeline -> Groq
 ```
@@ -88,4 +93,5 @@ This is a technical implementation aid, not legal advice or a determination of s
 - `POST /api/extract-skills`
 - `GET /api/query-history`
 - `GET /api/analytics`
+- `GET /api/agent/tasks/{task_id}`
 - `GET /health`

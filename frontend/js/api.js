@@ -83,6 +83,10 @@ const api = {
 
     deletePersonalData: async () => {
         return fetchAPI('/privacy/data', { method: 'DELETE' });
+    },
+
+    getAgentTask: async (taskId) => {
+        return fetchAPI(`/agent/tasks/${encodeURIComponent(taskId)}`);
     }
 };
 

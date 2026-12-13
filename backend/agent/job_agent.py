@@ -3,8 +3,15 @@ from .query_generator import query_generator
 from .platform_adapter import platform_adapter
 import logging
 from typing import Any, Literal, TypedDict
+import uuid
+from datetime import datetime, timezone
 
 from langgraph.graph import END, StateGraph
+from .autonomy_tools import (
+    PlatformAvailabilityTool,
+    QueryQualityTool,
+    SkillNormalizationTool,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +29,13 @@ class QueryAgentState(TypedDict, total=False):
     retry_count: int
     trace: list[str]
     allow_cloud_processing: bool
+    goal: str
+    plan: list[str]
+    tool_calls: list[dict[str, Any]]
+    quality_score: int
+    completed: bool
+    task_id: str
+    started_at: str
 
 
 class ResumeAgentState(TypedDict, total=False):
@@ -44,6 +58,46 @@ class JobAgentOrchestrator:
         self.platform_adapter = platform_adapter
         self.query_graph = self._build_query_graph()
         self.resume_graph = self._build_resume_graph()
+        self.skill_tool = SkillNormalizationTool()
+        self.quality_tool = QueryQualityTool()
+        self.platform_tool = PlatformAvailabilityTool()
+        self.task_store: dict[str, dict[str, Any]] = {}
+
+    def _plan_work(self, state: QueryAgentState) -> QueryAgentState:
+        plan = [
+            "normalize and deduplicate candidate skills",
+            "generate a Boolean and X-Ray query",
+            "validate output and evaluate query quality",
+        ]
+        if state.get("allow_cloud_processing"):
+            plan.insert(1, "use approved cloud LLM for generation")
+        plan.extend([
+            "probe target platform availability",
+            "adapt the query and build safe search links",
+        ])
+        trace = state.get("trace", [])
+        trace.append("planner created a goal-based execution plan")
+        return {
+            **state,
+            "goal": f"Create a high-quality {state['platform']} search query",
+            "plan": plan,
+            "trace": trace,
+            "completed": False,
+        }
+
+    def _run_skill_tool(self, state: QueryAgentState) -> QueryAgentState:
+        result = self.skill_tool.run(state.get("skills", []))
+        tool_calls = state.get("tool_calls", [])
+        tool_calls.append(result.to_dict())
+        normalized = result.details["skills"]
+        trace = state.get("trace", [])
+        trace.append(f"skill tool {result.status}: {len(normalized)} skills")
+        return {
+            **state,
+            "enhanced_skills": normalized,
+            "tool_calls": tool_calls,
+            "trace": trace,
+        }
 
     def _normalize_skills(self, state: QueryAgentState) -> QueryAgentState:
         normalized = []
@@ -120,27 +174,103 @@ class JobAgentOrchestrator:
         trace.append(f"adapted queries for {state['platform']}")
         return {**state, "final_queries": final_queries, "trace": trace}
 
+    def _evaluate_and_probe(self, state: QueryAgentState) -> QueryAgentState:
+        quality = self.quality_tool.run(
+            role=state["role"],
+            skills=state["enhanced_skills"],
+            base_queries=state["base_queries"],
+        )
+        availability = self.platform_tool.run(state["platform"])
+        tool_calls = state.get("tool_calls", [])
+        tool_calls.extend([quality.to_dict(), availability.to_dict()])
+        trace = state.get("trace", [])
+        trace.append(
+            f"quality tool score {quality.details['quality_score']}: {quality.status}"
+        )
+        trace.append(
+            f"platform probe {availability.status}: HTTP "
+            f"{availability.details.get('status_code', 'N/A')}"
+        )
+        return {
+            **state,
+            "quality_score": quality.details["quality_score"],
+            "tool_calls": tool_calls,
+            "trace": trace,
+        }
+
+    def _route_evaluation(
+        self,
+        state: QueryAgentState,
+    ) -> Literal["generate", "adapt"]:
+        if state.get("quality_score", 0) >= 70:
+            return "adapt"
+        retry_count = state.get("retry_count", 0)
+        if retry_count >= self.MAX_RETRIES:
+            return "adapt"
+        retry_count += 1
+        state["retry_count"] = retry_count
+        state["trace"].append(
+            f"autonomous controller requested query revision {retry_count}"
+        )
+        return "generate"
+
+    def _complete_task(self, state: QueryAgentState) -> QueryAgentState:
+        task_id = state.get("task_id") or str(uuid.uuid4())
+        started_at = state.get("started_at") or datetime.now(timezone.utc).isoformat()
+        completed = {
+            **state,
+            "task_id": task_id,
+            "completed": True,
+            "trace": state.get("trace", []) + ["agent completed the goal"],
+            "started_at": started_at,
+        }
+        self.task_store[task_id] = {
+            "task_id": task_id,
+            "goal": completed["goal"],
+            "plan": completed["plan"],
+            "status": "completed",
+            "quality_score": completed["quality_score"],
+            "tool_calls": completed["tool_calls"],
+            "trace": completed["trace"],
+            "started_at": completed["started_at"],
+            "completed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        return completed
+
     def _build_query_graph(self):
         graph = StateGraph(QueryAgentState)
-        graph.add_node("normalize_skills", self._normalize_skills)
+        graph.add_node("plan_work", self._plan_work)
+        graph.add_node("run_skill_tool", self._run_skill_tool)
         graph.add_node("generate_queries", self._generate_queries)
         graph.add_node("validate_queries", self._validate_queries)
         graph.add_node("fallback_queries", self._fallback_queries)
+        graph.add_node("evaluate_and_probe", self._evaluate_and_probe)
         graph.add_node("adapt_platform", self._adapt_platform)
-        graph.set_entry_point("normalize_skills")
-        graph.add_edge("normalize_skills", "generate_queries")
+        graph.add_node("complete_task", self._complete_task)
+        graph.set_entry_point("plan_work")
+        graph.add_edge("plan_work", "run_skill_tool")
+        graph.add_edge("run_skill_tool", "generate_queries")
         graph.add_edge("generate_queries", "validate_queries")
         graph.add_conditional_edges(
             "validate_queries",
             self._route_validation,
             {
                 "generate": "generate_queries",
-                "adapt": "adapt_platform",
+                "adapt": "evaluate_and_probe",
                 "fallback": "fallback_queries",
             },
         )
-        graph.add_edge("fallback_queries", "adapt_platform")
-        graph.add_edge("adapt_platform", END)
+        graph.add_edge("fallback_queries", "evaluate_and_probe")
+        graph.add_conditional_edges(
+            "evaluate_and_probe",
+            self._route_evaluation,
+            {
+                "generate": "generate_queries",
+                "adapt": "adapt_platform",
+            },
+        )
+        graph.add_edge("adapt_platform", "complete_task")
+        graph.add_edge("complete_task", END)
         return graph.compile()
 
     def _extract_resume_skills(self, state: ResumeAgentState) -> ResumeAgentState:
@@ -196,6 +326,7 @@ class JobAgentOrchestrator:
         allow_cloud_processing: bool = False,
     ) -> dict:
         logger.info("Starting job search agent")
+        task_id = str(uuid.uuid4())
         result = self.query_graph.invoke({
             "role": role.strip(),
             "skills": skills,
@@ -205,9 +336,22 @@ class JobAgentOrchestrator:
             "allow_cloud_processing": allow_cloud_processing,
             "retry_count": 0,
             "trace": [],
+            "tool_calls": [],
+            "quality_score": 0,
+            "task_id": task_id,
+            "started_at": datetime.now(timezone.utc).isoformat(),
         })
         logger.info("Agent trace: %s", " -> ".join(result["trace"]))
-        return result["final_queries"]
+        return {
+            **result["final_queries"],
+            "task_id": result["task_id"],
+            "agent_status": "completed",
+            "goal": result["goal"],
+            "plan": result["plan"],
+            "tool_calls": result["tool_calls"],
+            "quality_score": result["quality_score"],
+            "trace": result["trace"],
+        }
 
     def extract_skills_from_resume(
         self,
