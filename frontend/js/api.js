@@ -62,9 +62,11 @@ const api = {
         });
     },
 
-    extractSkills: async (file) => {
+    extractSkills: async (file, consentGranted = false) => {
         const formData = new FormData();
         formData.append('file', file);
+        formData.append('consent_granted', consentGranted ? 'true' : 'false');
+        formData.append('consent_notice_version', 'DPDP-2026-v1');
         return fetchAPI('/extract-skills', {
             method: 'POST',
             body: formData,
@@ -77,6 +79,10 @@ const api = {
 
     getAnalytics: async () => {
         return fetchAPI('/analytics');
+    },
+
+    deletePersonalData: async () => {
+        return fetchAPI('/privacy/data', { method: 'DELETE' });
     }
 };
 

@@ -7,6 +7,8 @@ class GenerateQueryRequest(BaseModel):
     experience: str
     location: str
     platform: str
+    consent_granted: bool = False
+    consent_notice_version: str = "DPDP-2026-v1"
 
 class GenerateQueryResponse(BaseModel):
     boolean_query: str

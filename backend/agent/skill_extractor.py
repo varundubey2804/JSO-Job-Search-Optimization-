@@ -19,12 +19,17 @@ class SkillExtractor:
         }
         """
 
-    def extract_from_text(self, text: str) -> list[str]:
+    def extract_from_text(
+        self,
+        text: str,
+        allow_cloud_processing: bool = False,
+    ) -> list[str]:
         prompt = f"Extract all skills from this text:\n\n{text}"
         response = llm_service.generate_completion(
             prompt=prompt,
             system_prompt=self.system_prompt,
-            json_mode=True
+            json_mode=True,
+            allow_cloud_processing=allow_cloud_processing,
         )
         
         try:

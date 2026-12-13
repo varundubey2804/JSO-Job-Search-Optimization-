@@ -43,6 +43,22 @@ enabled. JSO does not upload files or candidate data to Supabase.
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq chat-completions model |
 | `PORT` | `8000` | Port used by direct Python execution |
 | `HOST` | `0.0.0.0` | Host used by direct Python execution |
+| `HISTORY_RETENTION_MINUTES` | `15` | In-memory query history retention |
+| `MAX_HISTORY_ITEMS_PER_USER` | `20` | Maximum retained query history items |
+| `MAX_RESUME_BYTES` | `100000` | Maximum resume upload size |
+
+## DPDP-oriented privacy controls
+
+This implementation applies these technical safeguards:
+
+- Explicit checkbox consent and a versioned consent notice are required for processing.
+- Groq cloud inference is disabled unless consent is explicitly granted.
+- Resume uploads accept UTF-8 plain text only, are capped, and are not persisted.
+- Query history is in-memory, expires after a configurable interval, and is capped per user.
+- Users can delete retained query history with `DELETE /api/privacy/data`.
+- Application logs avoid recording profile values or resume content.
+
+This is a technical implementation aid, not legal advice or a determination of statutory compliance.
 
 ## API
 

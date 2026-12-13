@@ -64,6 +64,13 @@
                     <label for="skills">Skills (comma separated)</label>
                     <input type="text" id="skills" placeholder="e.g., Python, TensorFlow, PyTorch" required>
                 </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="dpdp-consent" required>
+                        I consent to processing this job-search profile for query generation. Cloud LLM processing occurs only for this purpose.
+                    </label>
+                    <small>Consent notice DPDP-2026-v1. Use of the service is optional; you can withdraw by not submitting or by deleting retained history.</small>
+                </div>
                 
                 <button type="submit" id="generate-btn">
                     <i class="fas fa-magic"></i> Generate Query
@@ -89,6 +96,12 @@
                 <label>Search Links</label>
                 <ul class="links-list" id="links-output"></ul>
             </div>
+        </section>
+
+        <section class="glass-card">
+            <h2>Privacy Controls</h2>
+            <p>Query history is retained only for a short in-memory period and can be deleted now.</p>
+            <button type="button" id="delete-personal-data">Delete My Retained Query History</button>
         </section>
     </main>
 

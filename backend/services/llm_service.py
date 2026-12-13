@@ -28,12 +28,13 @@ class LLMService:
         self, 
         prompt: str, 
         system_prompt: Optional[str] = None, 
-        json_mode: bool = False
+        json_mode: bool = False,
+        allow_cloud_processing: bool = False,
     ) -> str:
         """
         Send prompt to the configured Groq endpoint, with a local mock fallback.
         """
-        if self.groq_client:
+        if allow_cloud_processing and self.groq_client:
             try:
                 return self._call_groq(prompt, system_prompt, json_mode)
             except Exception as e:

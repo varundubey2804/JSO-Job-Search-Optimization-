@@ -21,6 +21,7 @@ class QueryAgentState(TypedDict, total=False):
     validation_errors: list[str]
     retry_count: int
     trace: list[str]
+    allow_cloud_processing: bool
 
 
 class ResumeAgentState(TypedDict, total=False):
@@ -29,6 +30,7 @@ class ResumeAgentState(TypedDict, total=False):
     validation_errors: list[str]
     retry_count: int
     trace: list[str]
+    allow_cloud_processing: bool
 
 
 class JobAgentOrchestrator:
@@ -64,6 +66,7 @@ class JobAgentOrchestrator:
             skills=state["enhanced_skills"],
             experience=state["experience"],
             location=state["location"],
+            allow_cloud_processing=state.get("allow_cloud_processing", False),
         )
         trace = state.get("trace", [])
         trace.append("generated base Boolean and X-Ray queries")
@@ -141,7 +144,10 @@ class JobAgentOrchestrator:
         return graph.compile()
 
     def _extract_resume_skills(self, state: ResumeAgentState) -> ResumeAgentState:
-        skills = self.skill_extractor.extract_from_text(state["resume_text"])
+        skills = self.skill_extractor.extract_from_text(
+            state["resume_text"],
+            allow_cloud_processing=state.get("allow_cloud_processing", False),
+        )
         trace = state.get("trace", [])
         trace.append(f"resume extractor found {len(skills)} skills")
         return {**state, "skills": skills, "validation_errors": [], "trace": trace}
@@ -180,24 +186,38 @@ class JobAgentOrchestrator:
         )
         return graph.compile()
 
-    def process_job_search_request(self, role: str, skills: list[str], experience: str, location: str, platform: str) -> dict:
-        logger.info(f"Starting job search agent for role: {role} on platform: {platform}")
+    def process_job_search_request(
+        self,
+        role: str,
+        skills: list[str],
+        experience: str,
+        location: str,
+        platform: str,
+        allow_cloud_processing: bool = False,
+    ) -> dict:
+        logger.info("Starting job search agent")
         result = self.query_graph.invoke({
             "role": role.strip(),
             "skills": skills,
             "experience": experience.strip(),
             "location": location.strip(),
             "platform": platform,
+            "allow_cloud_processing": allow_cloud_processing,
             "retry_count": 0,
             "trace": [],
         })
         logger.info("Agent trace: %s", " -> ".join(result["trace"]))
         return result["final_queries"]
 
-    def extract_skills_from_resume(self, text: str) -> list[str]:
+    def extract_skills_from_resume(
+        self,
+        text: str,
+        allow_cloud_processing: bool = False,
+    ) -> list[str]:
         logger.info("Extracting skills from resume")
         result = self.resume_graph.invoke({
             "resume_text": text,
+            "allow_cloud_processing": allow_cloud_processing,
             "retry_count": 0,
             "trace": [],
         })

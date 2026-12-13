@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         const name = nameInput.value;
         const file = fileInput.files[0];
+        const consentGranted = document.getElementById('dpdp-consent').checked;
 
         if (!name || !file) {
             alert('Please provide a name and upload a resume.');
@@ -22,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
         extractBtn.disabled = true;
 
         try {
-            const response = await api.extractSkills(file);
+            const response = await api.extractSkills(file, consentGranted);
             
             // Add row to table
             const tr = document.createElement('tr');

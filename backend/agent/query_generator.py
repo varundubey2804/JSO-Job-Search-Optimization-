@@ -20,7 +20,14 @@ class QueryGenerator:
         }
         """
 
-    def generate_base_queries(self, role: str, skills: list[str], experience: str, location: str) -> dict:
+    def generate_base_queries(
+        self,
+        role: str,
+        skills: list[str],
+        experience: str,
+        location: str,
+        allow_cloud_processing: bool = False,
+    ) -> dict:
         prompt = f"""
         Generate sourcing queries for the following requirements:
         Role: {role}
@@ -31,7 +38,8 @@ class QueryGenerator:
         response = llm_service.generate_completion(
             prompt=prompt,
             system_prompt=self.system_prompt,
-            json_mode=True
+            json_mode=True,
+            allow_cloud_processing=allow_cloud_processing,
         )
         
         try:

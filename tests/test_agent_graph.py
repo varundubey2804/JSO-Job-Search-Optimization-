@@ -1,6 +1,8 @@
 import unittest
+from fastapi.testclient import TestClient
 
 from backend.agent.job_agent import job_agent
+from backend.app import app
 
 
 class LangGraphAgentTests(unittest.TestCase):
@@ -40,6 +42,64 @@ class LangGraphAgentTests(unittest.TestCase):
 
         self.assertIn("Python", skills)
         self.assertIn("TensorFlow", skills)
+
+
+class PrivacyControlTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(app)
+
+    def test_generate_query_requires_explicit_consent(self):
+        response = self.client.post(
+            "/api/generate-query",
+            headers={"Authorization": "Bearer mock-user-token"},
+            json={
+                "role": "AI Engineer",
+                "skills": ["Python"],
+                "experience": "2 years",
+                "location": "Remote",
+                "platform": "LinkedIn",
+                "consent_granted": False,
+                "consent_notice_version": "DPDP-2026-v1",
+            },
+        )
+        self.assertEqual(response.status_code, 428)
+
+    def test_generate_query_accepts_valid_consent(self):
+        response = self.client.post(
+            "/api/generate-query",
+            headers={"Authorization": "Bearer mock-user-token"},
+            json={
+                "role": "AI Engineer",
+                "skills": ["Python"],
+                "experience": "2 years",
+                "location": "Remote",
+                "platform": "LinkedIn",
+                "consent_granted": True,
+                "consent_notice_version": "DPDP-2026-v1",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_user_can_delete_retained_history(self):
+        response = self.client.delete(
+            "/api/privacy/data",
+            headers={"Authorization": "Bearer mock-user-token"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "deleted")
+
+    def test_resume_extraction_requires_explicit_consent(self):
+        response = self.client.post(
+            "/api/extract-skills",
+            headers={"Authorization": "Bearer mock-hr-token"},
+            files={"file": ("resume.txt", b"Python TensorFlow", "text/plain")},
+            data={
+                "consent_granted": "false",
+                "consent_notice_version": "DPDP-2026-v1",
+            },
+        )
+        self.assertEqual(response.status_code, 428)
 
 
 if __name__ == "__main__":

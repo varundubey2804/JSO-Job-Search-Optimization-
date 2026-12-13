@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const location = document.getElementById('location').value;
         const platform = document.getElementById('platform').value;
         const skillsStr = document.getElementById('skills').value;
+        const consentGranted = document.getElementById('dpdp-consent').checked;
         
         const skills = skillsStr.split(',').map(s => s.trim()).filter(s => s);
 
@@ -20,7 +21,9 @@ document.addEventListener('DOMContentLoaded', () => {
             skills,
             experience,
             location,
-            platform
+            platform,
+            consent_granted: consentGranted,
+            consent_notice_version: 'DPDP-2026-v1'
         };
 
         // UI Feedback
@@ -55,4 +58,17 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.disabled = false;
         }
     });
+
+    const deleteBtn = document.getElementById('delete-personal-data');
+    if (deleteBtn) {
+        deleteBtn.addEventListener('click', async () => {
+            if (!confirm('Delete JSO query history retained for this session?')) return;
+            try {
+                const response = await api.deletePersonalData();
+                alert(`Deleted ${response.deleted_items} retained item(s).`);
+            } catch (error) {
+                alert(`Error deleting retained data: ${error.message}`);
+            }
+        });
+    }
 });
