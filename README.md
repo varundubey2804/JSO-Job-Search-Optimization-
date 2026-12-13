@@ -14,6 +14,28 @@ bounded feedback/retries, platform adaptation, and resume skill extraction.
 Browser -> FastAPI static files -> /api endpoints -> local query pipeline -> Groq
 ```
 
+## Working screenshots
+
+### User dashboard
+
+The job seeker dashboard includes role, experience, location, platform, and skill
+inputs, plus an explicit DPDP consent notice and privacy controls.
+
+![JSO user dashboard](docs/screenshots/user-dashboard.png)
+
+### Generated search results
+
+A consented request produces a Boolean query, X-Ray query, and platform search links.
+
+![JSO generated query results](docs/screenshots/query-results.png)
+
+### HR resume workflow
+
+The HR dashboard collects candidate consent before resume processing and limits
+resume uploads to plain text.
+
+![JSO HR consent dashboard](docs/screenshots/hr-consent-dashboard.png)
+
 ## Run locally
 
 ```bash
