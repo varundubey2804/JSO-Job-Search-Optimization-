@@ -68,9 +68,23 @@ class LLMService:
     def _mock_completion(self, prompt: str, json_mode: bool, system_prompt: Optional[str] = None) -> str:
         logger.info("Using Mock LLM Response")
 
-        if "extract skills" in prompt.lower():
+        prompt_lower = prompt.lower()
+        if "extract" in prompt_lower and "skills" in prompt_lower:
             res = {
                 "skills": ["Python", "TensorFlow", "Machine Learning", "Data Analysis"]
+            }
+        elif json_mode and "sourcing queries" in prompt.lower():
+            role = "Software Engineer"
+            skills = []
+            for line in prompt.splitlines():
+                if line.strip().startswith("Role:"):
+                    role = line.split(":", 1)[1].strip()
+                elif line.strip().startswith("Skills:"):
+                    skills = [value.strip() for value in line.split(":", 1)[1].split(",") if value.strip()]
+            skill_logic = " OR ".join(f'"{skill}"' for skill in skills)
+            res = {
+                "boolean_query": f'("{role}") AND ({skill_logic})',
+                "xray_base": f'("{role}") {skill_logic}',
             }
         elif json_mode and (
             "boolean" in prompt.lower()

@@ -1,9 +1,9 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List
 
 class GenerateQueryRequest(BaseModel):
     role: str
-    skills: List[str]
+    skills: List[str] = Field(..., min_length=1)
     experience: str
     location: str
     platform: str

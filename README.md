@@ -7,6 +7,8 @@ experience level, and location.
 
 FastAPI serves both the API and the vanilla HTML/CSS/JavaScript frontend. There is
 no separate gateway or proxy. LLM generation uses Groq's chat completions API.
+A LangGraph state machine provides skill normalization, query generation, validation,
+bounded feedback/retries, platform adaptation, and resume skill extraction.
 
 ```text
 Browser -> FastAPI static files -> /api endpoints -> local query pipeline -> Groq
