@@ -1,5 +1,5 @@
 import json
-from services.llm_service import llm_service
+from ..services.llm_service import llm_service
 import logging
 
 logger = logging.getLogger(__name__)

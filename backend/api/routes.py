@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
-from models.schemas import (
+from ..models.schemas import (
     GenerateQueryRequest, GenerateQueryResponse, 
     ExtractedSkillsResponse, QueryHistoryResponse, 
     AnalyticsResponse
 )
-from api.auth import verify_token, require_role
-from agent.job_agent import job_agent
+from .auth import verify_token, require_role
+from ..agent.job_agent import job_agent
 import logging
 import uuid
 from datetime import datetime
@@ -13,7 +13,7 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# Mock Database for Prototype (Replace with Supabase)
+# In-memory prototype data; replace with an application database only when persistence is required.
 mock_query_history = []
 
 @router.post("/generate-query", response_model=GenerateQueryResponse)

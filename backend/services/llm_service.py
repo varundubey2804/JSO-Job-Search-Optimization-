@@ -5,31 +5,17 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# Check for both SDKs
 try:
     from groq import Groq
     GROQ_AVAILABLE = True
 except ImportError:
     GROQ_AVAILABLE = False
 
-try:
-    import google.generativeai as genai
-    GOOGLE_AVAILABLE = True
-except ImportError:
-    GOOGLE_AVAILABLE = False
-
 class LLMService:
     def __init__(self):
-        # Groq Config
         self.groq_key = os.getenv("GROQ_API_KEY", "")
-        self.groq_model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-        
-        # Google Config
-        self.google_key = os.getenv("GOOGLE_AI_API_KEY", "")
-        self.google_model = "gemini-1.5-flash"
-        
+        self.groq_model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
         self.groq_client = None
-        self.google_client = None
 
         if GROQ_AVAILABLE and self.groq_key:
             try:
@@ -38,14 +24,6 @@ class LLMService:
             except Exception as e:
                 logger.error(f"Groq init error: {e}")
 
-        if GOOGLE_AVAILABLE and self.google_key:
-            try:
-                genai.configure(api_key=self.google_key)
-                self.google_client = genai.GenerativeModel(self.google_model)
-                logger.info("Google AI client initialized")
-            except Exception as e:
-                logger.error(f"Google AI init error: {e}")
-
     def generate_completion(
         self, 
         prompt: str, 
@@ -53,24 +31,15 @@ class LLMService:
         json_mode: bool = False
     ) -> str:
         """
-        Send prompt to LLM, attempting Groq first, then Google AI, then Mock.
+        Send prompt to the configured Groq endpoint, with a local mock fallback.
         """
-        # 1. Primary Attempt: Groq
         if self.groq_client:
             try:
                 return self._call_groq(prompt, system_prompt, json_mode)
             except Exception as e:
-                logger.warning(f"Groq failed: {e}. Attempting Google AI fallback...")
+                logger.warning(f"Groq failed: {e}. Falling back to local mock.")
 
-        # 2. Secondary Attempt: Google AI
-        if self.google_client:
-            try:
-                return self._call_google(prompt, system_prompt, json_mode)
-            except Exception as e:
-                logger.error(f"Google AI failed: {e}. Falling back to mock.")
-
-        # 3. Final Fallback: Mock
-        return self._mock_completion(prompt, json_mode)
+        return self._mock_completion(prompt, json_mode, system_prompt)
 
     def _call_groq(self, prompt, system_prompt, json_mode):
         messages = []
@@ -96,27 +65,18 @@ class LLMService:
         response = self.groq_client.chat.completions.create(**payload)
         return response.choices[0].message.content
 
-    def _call_google(self, prompt, system_prompt, json_mode):
-        combined_prompt = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
-        
-        generation_config = {"temperature": 0.2}
-        if json_mode:
-            generation_config["response_mime_type"] = "application/json"
-
-        response = self.google_client.generate_content(
-            combined_prompt,
-            generation_config=generation_config
-        )
-        return response.text
-
-    def _mock_completion(self, prompt: str, json_mode: bool) -> str:
+    def _mock_completion(self, prompt: str, json_mode: bool, system_prompt: Optional[str] = None) -> str:
         logger.info("Using Mock LLM Response")
 
         if "extract skills" in prompt.lower():
             res = {
                 "skills": ["Python", "TensorFlow", "Machine Learning", "Data Analysis"]
             }
-        elif "boolean" in prompt.lower() and "x-ray" in prompt.lower():
+        elif json_mode and (
+            "boolean" in prompt.lower()
+            or "boolean" in (system_prompt or "").lower()
+            or "sourcing" in prompt.lower()
+        ):
             res = {
                 "boolean_query": '("Machine Learning Engineer" OR "AI Engineer") AND (Python OR TensorFlow)',
                 "xray_query": 'site:linkedin.com/in ("Machine Learning Engineer") ("Python" OR "TensorFlow")'

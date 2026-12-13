@@ -1,6 +1,6 @@
-from agent.skill_extractor import skill_extractor
-from agent.query_generator import query_generator
-from agent.platform_adapter import platform_adapter
+from .skill_extractor import skill_extractor
+from .query_generator import query_generator
+from .platform_adapter import platform_adapter
 import logging
 
 logger = logging.getLogger(__name__)
