@@ -1,23 +1,39 @@
 # JSO - Job Search Optimization
 
-JSO generates Boolean and platform-specific job search queries from a role, skills,
-experience level, and location.
+JSO is a self-directed, LangGraph-based job search optimization system. It turns a
+role, skills, experience level, location, and target platform into validated Boolean
+and X-Ray queries, platform search links, and an inspectable completed-agent task.
 
 ## Architecture
 
-FastAPI serves both the API and the vanilla HTML/CSS/JavaScript frontend. There is
-no separate gateway or proxy. LLM generation uses Groq's chat completions API.
-A LangGraph state machine provides skill normalization, query generation, validation,
-bounded feedback/retries, platform adaptation, and resume skill extraction.
-
-The query workflow is an autonomous LangGraph controller: it creates a goal-based
-plan, executes explicit tools, validates and scores the result, probes target
-platform availability, revises low-quality output within bounded retries, adapts
-platform syntax, and records a completed task with an execution trace.
+FastAPI is the only application server: it serves the vanilla HTML/CSS/JavaScript
+frontend and all API endpoints. The Node.js gateway and legacy Supabase storage
+integration have been removed.
 
 ```text
-Browser -> FastAPI static files -> /api endpoints -> local query pipeline -> Groq
+Browser
+  -> FastAPI frontend + API
+  -> LangGraph autonomous query controller
+       -> planner
+       -> skill normalization tool
+       -> Groq LLM or local deterministic fallback
+       -> query validation
+       -> quality evaluation tool
+       -> target platform availability probe
+       -> revision loop (maximum 2 retries)
+       -> platform adapter
+       -> completed task state + execution trace
 ```
+
+## Autonomous agent behavior
+
+- **Goal planning:** Creates a goal and ordered execution plan for each request.
+- **Tool use:** Executes a skill normalization tool, query quality tool, and platform availability tool.
+- **Feedback loop:** Re-generates and revalidates weak queries, with bounded retries.
+- **Deterministic fallback:** Produces a safe local query if live LLM generation is unavailable.
+- **Observable state:** Returns agent status, quality score, task ID, execution plan, tool calls, and trace.
+- **Task lookup:** Stores completed task metadata in memory and exposes it through the API.
+- **Resume workflow:** Uses a separate LangGraph graph for resume skill extraction and validation.
 
 ## Working screenshots
 
@@ -28,9 +44,16 @@ inputs, plus an explicit DPDP consent notice and privacy controls.
 
 ![JSO user dashboard](docs/screenshots/user-dashboard.png)
 
+### Autonomous agent execution
+
+This live run shows generated Boolean and X-Ray queries, a quality score of
+`100/100`, and the complete six-step execution plan produced by the agent.
+
+![JSO autonomous agent working](docs/screenshots/autonomous-agent-working.png)
+
 ### Generated search results
 
-A consented request produces a Boolean query, X-Ray query, and platform search links.
+A consented request produces platform search links together with the agent output.
 
 ![JSO generated query results](docs/screenshots/query-results.png)
 
@@ -87,11 +110,31 @@ This implementation applies these technical safeguards:
 
 This is a technical implementation aid, not legal advice or a determination of statutory compliance.
 
+## Test and build evidence
+
+Run the latest focused test suite:
+
+```bash
+python -m unittest discover -s tests -v
+python -m compileall -q backend tests
+```
+
+The suite currently validates:
+
+- LangGraph query and resume behavior
+- Skill deduplication
+- Platform adaptation
+- Consent rejection and acceptance
+- Resume consent enforcement
+- Personal data deletion
+- Autonomous task completion and quality/tool metadata
+
 ## API
 
 - `POST /api/generate-query`
 - `POST /api/extract-skills`
 - `GET /api/query-history`
 - `GET /api/analytics`
+- `DELETE /api/privacy/data`
 - `GET /api/agent/tasks/{task_id}`
 - `GET /health`
